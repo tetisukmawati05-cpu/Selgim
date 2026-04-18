@@ -1,0 +1,824 @@
+<!doctype html>
+<html lang="id" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cell Royale</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&amp;family=Orbitron:wght@400;600;700;900&amp;display=swap" rel="stylesheet">
+  <style>
+:root{--bg:#0a0e1a;--surface:#131a2e;--text:#e8eaf6;--primary:#00e5ff;--secondary:#ff3d71}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:'Rajdhani',sans-serif;background:var(--bg);color:var(--text);}
+
+/* Audio control */
+.audio-toggle{position:fixed;bottom:20px;right:20px;z-index:50;width:48px;height:48px;border-radius:50%;background:rgba(0,229,255,.1);border:2px solid rgba(0,229,255,.3);color:#00e5ff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;font-size:20px}
+.audio-toggle:hover{background:rgba(0,229,255,.2);border-color:#00e5ff}
+.audio-toggle.muted{opacity:.4}
+
+.app-wrapper{height:100%;width:100%;overflow:auto;position:relative}
+
+/* Animated BG */
+.cell-bg{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.cell-bg .orb{position:absolute;border-radius:50%;filter:blur(80px);opacity:.15;animation:float 12s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-40px) scale(1.1)}}
+.cell-bg .orb:nth-child(1){width:400px;height:400px;background:#00e5ff;top:10%;left:10%;animation-delay:0s}
+.cell-bg .orb:nth-child(2){width:350px;height:350px;background:#ff3d71;top:50%;right:5%;animation-delay:3s}
+.cell-bg .orb:nth-child(3){width:300px;height:300px;background:#7c4dff;bottom:10%;left:30%;animation-delay:6s}
+
+/* Hex pattern */
+.hex-pattern{position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='49' viewBox='0 0 28 49'%3E%3Cg fill-rule='evenodd'%3E%3Cg fill='%2300e5ff' fill-opacity='0.04'%3E%3Cpath d='M13.99 9.25l13 7.5v15l-13 7.5L1 31.75v-15l12.99-7.5zM3 17.9v12.7l10.99 6.34 11-6.35V17.9l-11-6.34L3 17.9zM0 15l12.98-7.5V0h-2v6.35L0 12.69v2.3zm0 18.5L12.98 41v8h-2v-6.85L0 35.81v-2.3zM15 0v7.5L27.99 15H28v-2.31h-.01L17 6.35V0h-2zm0 49v-8l12.99-7.5H28v2.31h-.01L17 42.15V49h-2z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");pointer-events:none;z-index:0}
+
+/* Glow text */
+.glow{text-shadow:0 0 20px rgba(0,229,255,.5),0 0 40px rgba(0,229,255,.2)}
+.glow-red{text-shadow:0 0 20px rgba(255,61,113,.5),0 0 40px rgba(255,61,113,.2)}
+
+/* Cards */
+.card-surface{background:linear-gradient(135deg,rgba(19,26,46,.95),rgba(19,26,46,.8));border:1px solid rgba(0,229,255,.15);backdrop-filter:blur(10px);border-radius:12px}
+.card-surface:hover{border-color:rgba(0,229,255,.4);box-shadow:0 0 20px rgba(0,229,255,.1)}
+
+/* Buttons */
+.btn-primary{background:linear-gradient(135deg,#00e5ff,#00b8d4);color:#0a0e1a;font-weight:700;border:none;border-radius:8px;padding:12px 24px;cursor:pointer;font-family:'Orbitron',sans-serif;font-size:14px;transition:all .2s;text-transform:uppercase;letter-spacing:1px}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 25px rgba(0,229,255,.4)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-secondary{background:transparent;border:2px solid #ff3d71;color:#ff3d71;font-weight:700;border-radius:8px;padding:10px 20px;cursor:pointer;font-family:'Orbitron',sans-serif;font-size:13px;transition:all .2s;text-transform:uppercase;letter-spacing:1px}
+.btn-secondary:hover{background:rgba(255,61,113,.15);box-shadow:0 0 20px rgba(255,61,113,.2)}
+
+/* HUD bar */
+.hud-bar{height:8px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.1)}
+.hud-fill{height:100%;border-radius:4px;transition:width .5s ease}
+
+/* Organelle item */
+.organelle-item{transition:all .3s;cursor:pointer;position:relative;overflow:hidden}
+.organelle-item::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,transparent 40%,rgba(255,255,255,.05));pointer-events:none}
+.organelle-item:hover{transform:translateY(-4px);box-shadow:0 8px 30px rgba(0,229,255,.2)}
+.organelle-item.collected{border-color:rgba(0,229,255,.6) !important;box-shadow:0 0 15px rgba(0,229,255,.2)}
+.organelle-item.collected .collect-badge{display:flex}
+.collect-badge{display:none;position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;background:#00e5ff;align-items:center;justify-content:center;color:#0a0e1a;font-size:12px;font-weight:bold}
+
+/* Quiz */
+.quiz-option{background:rgba(19,26,46,.8);border:2px solid rgba(255,255,255,.1);border-radius:10px;padding:12px 16px;cursor:pointer;transition:all .25s;font-size:15px;text-align:left;width:100%;color:var(--text);font-family:'Rajdhani',sans-serif}
+.quiz-option:hover{border-color:rgba(0,229,255,.5);background:rgba(0,229,255,.08)}
+.quiz-option.correct{border-color:#00e676;background:rgba(0,230,118,.15);color:#00e676}
+.quiz-option.wrong{border-color:#ff3d71;background:rgba(255,61,113,.15);color:#ff3d71}
+
+/* Animations */
+@keyframes slideUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.anim-slide-up{animation:slideUp .5s ease forwards}
+.anim-pulse{animation:pulse 2s ease-in-out infinite}
+.anim-shake{animation:shake .4s ease}
+
+/* Enemy */
+.enemy-avatar{width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#ff3d71,#ff6090);display:flex;align-items:center;justify-content:center;font-size:36px;box-shadow:0 0 30px rgba(255,61,113,.4)}
+
+/* Leaderboard */
+.lb-row{display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:8px;transition:background .2s}
+.lb-row:hover{background:rgba(0,229,255,.05)}
+.lb-rank{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;font-family:'Orbitron',sans-serif}
+
+/* Toast */
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);padding:12px 24px;border-radius:10px;font-weight:600;z-index:100;animation:slideUp .3s ease;pointer-events:none}
+.toast-success{background:rgba(0,230,118,.2);border:1px solid #00e676;color:#00e676}
+.toast-error{background:rgba(255,61,113,.2);border:1px solid #ff3d71;color:#ff3d71}
+
+/* Map canvas */
+.map-container{position:relative;width:100%;aspect-ratio:16/10;max-height:400px;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at center,#1a2744 0%,#0d1325 100%);border:1px solid rgba(0,229,255,.2)}
+.map-zone{position:absolute;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:all .3s;font-size:12px;font-weight:600;font-family:'Rajdhani',sans-serif}
+.map-zone:hover{transform:scale(1.08)}
+.player-dot{position:absolute;width:14px;height:14px;border-radius:50%;background:#00e5ff;box-shadow:0 0 12px #00e5ff;z-index:5;transition:all 1s ease}
+.zone-pulse{animation:pulse 3s ease-in-out infinite}
+
+/* Tabs */
+.tab-btn{padding:10px 20px;border-radius:8px 8px 0 0;border:none;cursor:pointer;font-family:'Orbitron',sans-serif;font-size:12px;text-transform:uppercase;letter-spacing:1px;transition:all .2s;background:transparent;color:rgba(232,234,246,.4)}
+.tab-btn.active{background:rgba(0,229,255,.1);color:#00e5ff;border-bottom:2px solid #00e5ff}
+</style>
+  <style>body { box-sizing: border-box; }</style>
+ </head>
+ <body class="h-full">
+  <div class="app-wrapper" id="app">
+   <!-- Background -->
+   <div class="cell-bg">
+    <div class="orb"></div>
+    <div class="orb"></div>
+    <div class="orb"></div>
+   </div>
+   <div class="hex-pattern"></div><!-- Audio player -->
+   <audio id="bgm" preload="auto" loop style="display:none"></audio><button id="audio-btn" class="audio-toggle" onclick="toggleAudio()" title="Toggle musik">🔊</button><!-- Toast container -->
+   <div id="toast-container"></div><!-- ========== SCREEN: MENU ========== -->
+   <div id="screen-menu" class="relative z-10 flex flex-col items-center justify-center h-full px-4 py-8" style="display:flex">
+    <div class="text-center anim-slide-up" style="animation-delay:.1s">
+     <div class="text-6xl mb-4">
+      🧬
+     </div>
+     <h1 id="menu-title" class="glow" style="font-family:'Orbitron',sans-serif;font-size:42px;font-weight:900;letter-spacing:3px">CELL ROYALE</h1>
+     <p id="menu-subtitle" class="mt-2 text-lg opacity-70">Agen Mikroskop: Survival Edition</p>
+     <p class="mt-1 text-sm opacity-40">IPA Kelas 8 — Struktur &amp; Fungsi Sel</p>
+    </div>
+    <div class="mt-8 w-full max-w-sm anim-slide-up" style="animation-delay:.3s">
+     <label class="text-sm opacity-60 mb-1 block">NAMA AGEN</label> <input id="input-name" type="text" placeholder="Masukkan nama agen..." class="w-full px-4 py-3 rounded-lg bg-[rgba(19,26,46,.9)] border border-[rgba(0,229,255,.2)] text-white focus:outline-none focus:border-[#00e5ff] transition" style="font-family:'Rajdhani',sans-serif;font-size:16px">
+    </div>
+    <div class="mt-6 flex gap-4 anim-slide-up" style="animation-delay:.4s">
+     <button class="btn-primary" onclick="startGame('solo')"> <span class="flex items-center gap-2"><i data-lucide="user" style="width:16px;height:16px"></i> SOLO</span> </button> <button class="btn-secondary" onclick="startGame('squad')"> <span class="flex items-center gap-2"><i data-lucide="users" style="width:16px;height:16px"></i> SQUAD</span> </button>
+    </div><button class="mt-6 text-sm opacity-50 hover:opacity-100 transition flex items-center gap-2 anim-slide-up" style="animation-delay:.5s" onclick="showScreen('screen-leaderboard')"> <i data-lucide="trophy" style="width:14px;height:14px"></i> Leaderboard </button>
+   </div><!-- ========== SCREEN: GAME ========== -->
+   <div id="screen-game" class="relative z-10 h-full flex flex-col" style="display:none">
+    <!-- HUD Top -->
+    <header class="flex items-center justify-between px-4 py-3 bg-[rgba(10,14,26,.85)] border-b border-[rgba(0,229,255,.1)]" style="flex-shrink:0">
+     <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[#00e5ff] to-[#7c4dff] flex items-center justify-center text-sm font-bold" style="color:#0a0e1a">
+       🔬
+      </div>
+      <div>
+       <div id="hud-name" class="text-sm font-bold" style="font-family:'Orbitron',sans-serif;font-size:11px;color:#00e5ff">
+        AGEN
+       </div>
+       <div id="hud-mode" class="text-xs opacity-40">
+        SOLO
+       </div>
+      </div>
+     </div>
+     <div class="flex items-center gap-6 text-xs">
+      <div class="text-center">
+       <div class="opacity-40">
+        SKOR
+       </div>
+       <div id="hud-score" class="font-bold text-[#00e5ff]" style="font-family:'Orbitron',sans-serif">
+        0
+       </div>
+      </div>
+      <div class="text-center">
+       <div class="opacity-40">
+        ORGANEL
+       </div>
+       <div id="hud-organelles" class="font-bold text-[#7c4dff]" style="font-family:'Orbitron',sans-serif">
+        0/8
+       </div>
+      </div>
+      <div class="text-center">
+       <div class="opacity-40">
+        MISI
+       </div>
+       <div id="hud-mission" class="font-bold text-[#ffab40]" style="font-family:'Orbitron',sans-serif">
+        0/3
+       </div>
+      </div>
+     </div>
+    </header><!-- HUD Bars -->
+    <div class="px-4 py-2 flex gap-4 bg-[rgba(10,14,26,.6)]" style="flex-shrink:0">
+     <div class="flex-1">
+      <div class="flex justify-between text-xs mb-1"><span class="opacity-50">❤️ HP Sel</span><span id="hp-val" class="text-[#00e676]">100</span>
+      </div>
+      <div class="hud-bar">
+       <div id="hp-bar" class="hud-fill" style="width:100%;background:linear-gradient(90deg,#00e676,#69f0ae)"></div>
+      </div>
+     </div>
+     <div class="flex-1">
+      <div class="flex justify-between text-xs mb-1"><span class="opacity-50">⚡ ATP</span><span id="atp-val" class="text-[#ffab40]">100</span>
+      </div>
+      <div class="hud-bar">
+       <div id="atp-bar" class="hud-fill" style="width:100%;background:linear-gradient(90deg,#ffab40,#ffd54f)"></div>
+      </div>
+     </div>
+    </div><!-- Game Tabs -->
+    <div class="flex px-4 pt-2 gap-1 bg-[rgba(10,14,26,.4)]" style="flex-shrink:0">
+     <button class="tab-btn active" data-tab="tab-map" onclick="switchTab(this)">🗺️ Map</button> <button class="tab-btn" data-tab="tab-loot" onclick="switchTab(this)">🎒 Loot</button> <button class="tab-btn" data-tab="tab-battle" onclick="switchTab(this)">⚔️ Battle</button> <button class="tab-btn" data-tab="tab-missions" onclick="switchTab(this)">📋 Misi</button>
+    </div><!-- Tab Content -->
+    <div class="flex-1 overflow-auto px-4 py-4">
+     <!-- TAB: MAP -->
+     <div id="tab-map" class="tab-content">
+      <div class="map-container" id="game-map">
+       <!-- Zones -->
+       <div class="map-zone zone-pulse" style="width:100px;height:100px;top:25%;left:40%;background:rgba(124,77,255,.2);border:2px solid rgba(124,77,255,.5)" onclick="enterZone('nukleus')">
+        <span style="font-size:28px">🧠</span><span style="color:#b388ff">Nukleus</span>
+       </div>
+       <div class="map-zone zone-pulse" style="width:80px;height:80px;top:55%;left:15%;background:rgba(255,171,64,.2);border:2px solid rgba(255,171,64,.5);animation-delay:1s" onclick="enterZone('mitokondria')">
+        <span style="font-size:24px">⚡</span><span style="color:#ffab40">Mitokondria</span>
+       </div>
+       <div class="map-zone zone-pulse" style="width:80px;height:80px;top:15%;left:70%;background:rgba(0,229,255,.2);border:2px solid rgba(0,229,255,.5);animation-delay:2s" onclick="enterZone('ribosom')">
+        <span style="font-size:24px">🔵</span><span style="color:#00e5ff">Ribosom</span>
+       </div>
+       <div class="map-zone zone-pulse" style="width:90px;height:90px;top:60%;left:65%;background:rgba(0,230,118,.2);border:2px solid rgba(0,230,118,.5);animation-delay:.5s" onclick="enterZone('kloroplas')">
+        <span style="font-size:24px">🌿</span><span style="color:#00e676">Kloroplas</span>
+       </div>
+       <div class="map-zone" style="width:70px;height:70px;top:40%;left:5%;background:rgba(255,61,113,.2);border:2px solid rgba(255,61,113,.5)" onclick="enterZone('membran')">
+        <span style="font-size:20px">🛡️</span><span style="color:#ff3d71;font-size:11px">Membran</span>
+       </div>
+       <div class="map-zone" style="width:70px;height:70px;top:70%;left:42%;background:rgba(255,214,0,.2);border:2px solid rgba(255,214,0,.5)" onclick="enterZone('re')">
+        <span style="font-size:20px">🔬</span><span style="color:#ffd600;font-size:11px">RE</span>
+       </div>
+       <div class="map-zone" style="width:65px;height:65px;top:8%;left:25%;background:rgba(233,30,99,.2);border:2px solid rgba(233,30,99,.5)" onclick="enterZone('lisosom')">
+        <span style="font-size:18px">🧪</span><span style="color:#e91e63;font-size:11px">Lisosom</span>
+       </div>
+       <div class="map-zone" style="width:65px;height:65px;top:45%;left:82%;background:rgba(139,195,74,.2);border:2px solid rgba(139,195,74,.5)" onclick="enterZone('golgi')">
+        <span style="font-size:18px">📦</span><span style="color:#8bc34a;font-size:11px">Badan Golgi</span>
+       </div><!-- Player -->
+       <div id="player-dot" class="player-dot" style="top:45%;left:45%"></div><!-- Zone label -->
+       <div class="absolute bottom-2 left-3 text-xs opacity-40" style="font-family:'Orbitron',sans-serif">
+        SITOPLASMA — SEL ARENA
+       </div>
+      </div>
+      <p class="text-center text-sm opacity-40 mt-3">Klik zona untuk menjelajah &amp; mengumpulkan organel</p>
+     </div><!-- TAB: LOOT -->
+     <div id="tab-loot" class="tab-content" style="display:none">
+      <h2 class="text-lg font-bold mb-3" style="font-family:'Orbitron',sans-serif;font-size:14px;color:#00e5ff">INVENTORY ORGANEL</h2>
+      <div id="loot-grid" class="grid grid-cols-2 gap-3"></div>
+     </div><!-- TAB: BATTLE -->
+     <div id="tab-battle" class="tab-content" style="display:none">
+      <div id="battle-area"></div>
+      <div id="no-battle" class="text-center py-12 opacity-40">
+       <div class="text-4xl mb-3">
+        ⚔️
+       </div>
+       <p>Jelajahi map &amp; temukan musuh!</p>
+       <p class="text-sm mt-1">Klik zona di Map untuk memulai pertarungan</p>
+      </div>
+     </div><!-- TAB: MISSIONS -->
+     <div id="tab-missions" class="tab-content" style="display:none">
+      <h2 class="text-lg font-bold mb-3" style="font-family:'Orbitron',sans-serif;font-size:14px;color:#ffab40">MISI EDUKASI</h2>
+      <div id="mission-list" class="flex flex-col gap-3"></div>
+     </div>
+    </div><!-- Bottom bar -->
+    <div class="px-4 py-3 bg-[rgba(10,14,26,.85)] border-t border-[rgba(0,229,255,.1)] flex justify-between items-center" style="flex-shrink:0">
+     <button class="text-xs opacity-40 hover:opacity-100 transition flex items-center gap-1" onclick="endGame()"> <i data-lucide="log-out" style="width:12px;height:12px"></i> Keluar </button>
+     <div id="zone-indicator" class="text-xs opacity-60" style="font-family:'Orbitron',sans-serif">
+      📍 Sitoplasma
+     </div>
+    </div>
+   </div><!-- ========== SCREEN: QUIZ MODAL ========== -->
+   <div id="screen-quiz" class="fixed inset-0 z-50 flex items-center justify-center px-4" style="display:none;background:rgba(10,14,26,.9)">
+    <div class="card-surface p-6 w-full max-w-md anim-slide-up">
+     <div class="flex items-center gap-3 mb-4">
+      <div id="quiz-icon" class="text-3xl">
+       ❓
+      </div>
+      <div>
+       <div class="text-xs opacity-40" style="font-family:'Orbitron',sans-serif">
+        QUIZ BATTLE
+       </div>
+       <div id="quiz-context" class="text-sm opacity-70"></div>
+      </div>
+     </div>
+     <p id="quiz-question" class="text-lg font-bold mb-4"></p>
+     <div id="quiz-options" class="flex flex-col gap-2 mb-4"></div>
+     <div id="quiz-feedback" class="text-center text-sm font-bold py-2" style="display:none"></div><button id="quiz-next" class="btn-primary w-full mt-2" style="display:none" onclick="closeQuiz()">LANJUT →</button>
+    </div>
+   </div><!-- ========== SCREEN: GAME OVER ========== -->
+   <div id="screen-gameover" class="relative z-10 flex flex-col items-center justify-center h-full px-4" style="display:none">
+    <div class="card-surface p-8 w-full max-w-md text-center anim-slide-up">
+     <div class="text-5xl mb-4">
+      🏆
+     </div>
+     <h2 class="glow" style="font-family:'Orbitron',sans-serif;font-size:28px;font-weight:900">MISI SELESAI!</h2>
+     <p class="opacity-60 mt-2">Hasil Agen <span id="go-name"></span></p>
+     <div class="grid grid-cols-2 gap-4 mt-6">
+      <div class="card-surface p-4">
+       <div class="text-2xl font-bold text-[#00e5ff]" id="go-score" style="font-family:'Orbitron',sans-serif">
+        0
+       </div>
+       <div class="text-xs opacity-40">
+        SKOR
+       </div>
+      </div>
+      <div class="card-surface p-4">
+       <div class="text-2xl font-bold text-[#7c4dff]" id="go-organelles" style="font-family:'Orbitron',sans-serif">
+        0
+       </div>
+       <div class="text-xs opacity-40">
+        ORGANEL
+       </div>
+      </div>
+      <div class="card-surface p-4">
+       <div class="text-2xl font-bold text-[#00e676]" id="go-correct" style="font-family:'Orbitron',sans-serif">
+        0
+       </div>
+       <div class="text-xs opacity-40">
+        QUIZ BENAR
+       </div>
+      </div>
+      <div class="card-surface p-4">
+       <div class="text-2xl font-bold text-[#ffab40]" id="go-missions" style="font-family:'Orbitron',sans-serif">
+        0
+       </div>
+       <div class="text-xs opacity-40">
+        MISI
+       </div>
+      </div>
+     </div>
+     <div id="go-saving" class="text-xs opacity-40 mt-4" style="display:none">
+      Menyimpan skor...
+     </div>
+     <div class="flex gap-3 mt-6">
+      <button class="btn-primary flex-1" onclick="showScreen('screen-menu')">MENU</button> <button class="btn-secondary flex-1" onclick="showScreen('screen-leaderboard')">LEADERBOARD</button>
+     </div>
+    </div>
+   </div><!-- ========== SCREEN: LEADERBOARD ========== -->
+   <div id="screen-leaderboard" class="relative z-10 h-full flex flex-col px-4 py-6" style="display:none">
+    <div class="flex items-center justify-between mb-4">
+     <h2 class="glow" style="font-family:'Orbitron',sans-serif;font-size:22px;font-weight:900">🏆 LEADERBOARD</h2><button class="text-sm opacity-50 hover:opacity-100 transition flex items-center gap-1" onclick="showScreen('screen-menu')"> <i data-lucide="arrow-left" style="width:14px;height:14px"></i> Kembali </button>
+    </div>
+    <div id="lb-list" class="flex-1 overflow-auto flex flex-col gap-2"></div>
+    <p id="lb-empty" class="text-center py-12 opacity-30">Belum ada skor. Mainkan game untuk masuk leaderboard!</p>
+   </div>
+  </div>
+  <script>
+// ===== CONFIG & DEFAULTS =====
+const defaultConfig = {
+  game_title: 'CELL ROYALE',
+  subtitle_text: 'Agen Mikroskop: Survival Edition',
+  correct_message: 'Jawaban Benar! +damage ke musuh! 💥',
+  wrong_message: 'Salah! Musuh menyerang! 😵',
+  background_color: '#0a0e1a',
+  surface_color: '#131a2e',
+  text_color: '#e8eaf6',
+  primary_color: '#00e5ff',
+  secondary_color: '#ff3d71',
+  font_family: 'Rajdhani',
+  font_size: 16
+};
+
+// ===== GAME STATE =====
+let state = {
+  playerName: '',
+  mode: 'solo',
+  score: 0,
+  hp: 100,
+  atp: 100,
+  collected: new Set(),
+  quizzesCorrect: 0,
+  quizzesTotal: 0,
+  missionsComplete: 0,
+  currentZone: null,
+  inBattle: false
+};
+
+let leaderboardData = [];
+
+// ===== ORGANELLE DATA =====
+const organelles = [
+  { id:'nukleus', name:'Nukleus', emoji:'🧠', color:'#b388ff', skill:'Kontrol Strategi', desc:'Pusat pengendali sel yang mengatur seluruh aktivitas sel. Mengandung DNA/kromosom.', func:'Mengatur aktivitas sel, menyimpan informasi genetik' },
+  { id:'mitokondria', name:'Mitokondria', emoji:'⚡', color:'#ffab40', skill:'Energy Boost', desc:'Pembangkit energi sel. Mengubah glukosa menjadi ATP melalui respirasi sel.', func:'Respirasi sel, menghasilkan energi (ATP)' },
+  { id:'ribosom', name:'Ribosom', emoji:'🔵', color:'#00e5ff', skill:'Craft Protein', desc:'Pabrik protein sel. Menerjemahkan mRNA menjadi rantai polipeptida.', func:'Sintesis protein' },
+  { id:'kloroplas', name:'Kloroplas', emoji:'🌿', color:'#00e676', skill:'Fotosintesis', desc:'Organel fotosintesis (hanya sel tumbuhan). Mengandung klorofil.', func:'Fotosintesis (mengubah cahaya menjadi makanan)' },
+  { id:'membran', name:'Membran Sel', emoji:'🛡️', color:'#ff3d71', skill:'Shield', desc:'Lapisan pelindung sel yang mengatur keluar masuk zat.', func:'Mengatur transportasi zat keluar masuk sel' },
+  { id:'re', name:'Retikulum Endoplasma', emoji:'🔬', color:'#ffd600', skill:'Transport', desc:'Jaringan membran untuk transportasi zat dalam sel. Ada RE kasar dan halus.', func:'Transportasi zat dalam sel' },
+  { id:'lisosom', name:'Lisosom', emoji:'🧪', color:'#e91e63', skill:'Digesti', desc:'Kantong enzim pencernaan sel. Mencerna zat asing dan organel rusak.', func:'Pencernaan intraseluler' },
+  { id:'golgi', name:'Badan Golgi', emoji:'📦', color:'#8bc34a', skill:'Packaging', desc:'Mengemas dan mengirim protein serta lipid ke tujuan yang tepat.', func:'Mengemas & mendistribusikan zat' }
+];
+
+// ===== QUIZ BANK =====
+const quizBank = [
+  { q:'Apa fungsi utama mitokondria?', opts:['Fotosintesis','Respirasi sel & menghasilkan ATP','Sintesis protein','Pencernaan intraseluler'], correct:1, zone:'mitokondria' },
+  { q:'Organel yang mengatur keluar masuk zat dalam sel adalah...', opts:['Nukleus','Ribosom','Membran sel','Badan Golgi'], correct:2, zone:'membran' },
+  { q:'Nukleus berfungsi sebagai...', opts:['Pembangkit energi','Pusat pengendali sel','Tempat fotosintesis','Pengemas protein'], correct:1, zone:'nukleus' },
+  { q:'Di mana proses fotosintesis terjadi?', opts:['Mitokondria','Ribosom','Kloroplas','Lisosom'], correct:2, zone:'kloroplas' },
+  { q:'Organel yang bertugas mensintesis protein adalah...', opts:['Badan Golgi','Ribosom','RE','Lisosom'], correct:1, zone:'ribosom' },
+  { q:'Lisosom berfungsi untuk...', opts:['Fotosintesis','Respirasi sel','Pencernaan intraseluler','Sintesis protein'], correct:2, zone:'lisosom' },
+  { q:'Retikulum Endoplasma berperan dalam...', opts:['Pengendali sel','Transportasi zat dalam sel','Menghasilkan energi','Pencernaan'], correct:1, zone:'re' },
+  { q:'Badan Golgi berfungsi sebagai...', opts:['Pengemas & pendistribusi zat','Pembangkit energi','Pusat kontrol','Fotosintesis'], correct:0, zone:'golgi' },
+  { q:'Kloroplas hanya ditemukan pada sel...', opts:['Hewan','Tumbuhan','Bakteri','Virus'], correct:1, zone:'kloroplas' },
+  { q:'Organel yang mengandung DNA adalah...', opts:['Ribosom','Lisosom','Nukleus','Badan Golgi'], correct:2, zone:'nukleus' },
+  { q:'ATP adalah singkatan dari...', opts:['Adenosin Trifosfat','Asam Tri Protein','Amino Tri Peptida','Adenin Tri Purin'], correct:0, zone:'mitokondria' },
+  { q:'Sel tumbuhan memiliki organel yang tidak dimiliki sel hewan, yaitu...', opts:['Mitokondria','Nukleus','Kloroplas & dinding sel','Ribosom'], correct:2, zone:'kloroplas' },
+  { q:'Membran sel bersifat...', opts:['Impermeabel','Semipermeabel','Permeabel penuh','Tidak dapat ditembus'], correct:1, zone:'membran' },
+  { q:'RE kasar memiliki... pada permukaannya', opts:['Klorofil','Ribosom','Enzim pencernaan','DNA'], correct:1, zone:'re' },
+  { q:'Organel yang disebut "kantong bunuh diri" adalah...', opts:['Ribosom','Mitokondria','Lisosom','Badan Golgi'], correct:2, zone:'lisosom' },
+  { q:'Respirasi sel menghasilkan...', opts:['Oksigen','Glukosa','ATP (energi)','Protein'], correct:2, zone:'mitokondria' },
+];
+
+// ===== MISSIONS =====
+const missions = [
+  { id:'m1', title:'Kumpulkan 3 organel & jelaskan fungsinya', target:3, type:'collect', desc:'Jelajahi map dan kumpulkan minimal 3 organel berbeda' },
+  { id:'m2', title:'Jawab 5 quiz dengan benar', target:5, type:'quiz', desc:'Kalahkan musuh dengan menjawab soal-soal IPA' },
+  { id:'m3', title:'Lawan Virus Boss', target:1, type:'boss', desc:'Hadapi virus yang menyerang sel dengan pengetahuanmu!' }
+];
+
+// ===== HELPERS =====
+function showScreen(id) {
+  document.querySelectorAll('[id^="screen-"]').forEach(s => s.style.display = 'none');
+  document.getElementById(id).style.display = 'flex';
+  if (id === 'screen-leaderboard') renderLeaderboard();
+}
+
+let audioEnabled = false;
+function toggleAudio() {
+  const audio = document.getElementById('bgm');
+  const btn = document.getElementById('audio-btn');
+  audioEnabled = !audioEnabled;
+  if (audioEnabled) {
+    audio.play().catch(() => { audioEnabled = false; btn.classList.add('muted'); });
+    btn.classList.remove('muted');
+  } else {
+    audio.pause();
+    btn.classList.add('muted');
+  }
+}
+
+function switchTab(btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+  btn.classList.add('active');
+  document.getElementById(btn.dataset.tab).style.display = 'block';
+}
+
+function showToast(msg, type='success') {
+  const t = document.createElement('div');
+  t.className = `toast toast-${type}`;
+  t.textContent = msg;
+  document.getElementById('toast-container').appendChild(t);
+  setTimeout(() => t.remove(), 2500);
+}
+
+function updateHUD() {
+  document.getElementById('hud-score').textContent = state.score;
+  document.getElementById('hud-organelles').textContent = state.collected.size + '/8';
+  document.getElementById('hud-mission').textContent = getMissionsComplete() + '/3';
+  document.getElementById('hp-val').textContent = state.hp;
+  document.getElementById('hp-bar').style.width = state.hp + '%';
+  document.getElementById('atp-val').textContent = state.atp;
+  document.getElementById('atp-bar').style.width = state.atp + '%';
+}
+
+function getMissionsComplete() {
+  let c = 0;
+  if (state.collected.size >= 3) c++;
+  if (state.quizzesCorrect >= 5) c++;
+  if (state.missionsComplete >= 1) c++;
+  return c;
+}
+
+// ===== GAME FLOW =====
+function startGame(mode) {
+  const name = document.getElementById('input-name').value.trim() || 'Agen-' + Math.floor(Math.random() * 999);
+  state = { playerName: name, mode, score: 0, hp: 100, atp: 100, collected: new Set(), quizzesCorrect: 0, quizzesTotal: 0, missionsComplete: 0, currentZone: null, inBattle: false };
+  document.getElementById('hud-name').textContent = name.toUpperCase();
+  document.getElementById('hud-mode').textContent = mode.toUpperCase();
+  updateHUD();
+  renderLoot();
+  renderMissions();
+  document.getElementById('battle-area').innerHTML = '';
+  document.getElementById('no-battle').style.display = 'block';
+  showScreen('screen-game');
+  // reset tabs
+  document.querySelectorAll('.tab-btn')[0].click();
+
+  // Auto-play music on game start
+  if (!audioEnabled) {
+    const bgm = document.getElementById('bgm');
+    bgm.play().catch(() => { console.log('Autoplay blocked'); });
+    audioEnabled = true;
+    document.getElementById('audio-btn').classList.remove('muted');
+  }
+}
+
+function enterZone(zoneId) {
+  state.currentZone = zoneId;
+  const org = organelles.find(o => o.id === zoneId);
+  document.getElementById('zone-indicator').textContent = '📍 ' + org.name;
+
+  // Move player dot
+  const zone = [...document.querySelectorAll('.map-zone')].find(z => z.onclick.toString().includes(zoneId));
+  if (zone) {
+    const dot = document.getElementById('player-dot');
+    dot.style.top = zone.style.top;
+    dot.style.left = zone.style.left;
+  }
+
+  // Collect organelle
+  if (!state.collected.has(zoneId)) {
+    state.collected.add(zoneId);
+    state.score += 50;
+    if (org.id === 'mitokondria') state.atp = Math.min(100, state.atp + 20);
+    showToast(`${org.emoji} ${org.name} dikumpulkan! +50 skor`);
+    renderLoot();
+  }
+
+  // Trigger quiz
+  setTimeout(() => triggerQuiz(zoneId), 400);
+  updateHUD();
+}
+
+function triggerQuiz(zoneId) {
+  const available = quizBank.filter(q => q.zone === zoneId);
+  const quiz = available[Math.floor(Math.random() * available.length)] || quizBank[Math.floor(Math.random() * quizBank.length)];
+  const org = organelles.find(o => o.id === zoneId);
+
+  document.getElementById('quiz-icon').textContent = org.emoji;
+  document.getElementById('quiz-context').textContent = 'Zona: ' + org.name;
+  document.getElementById('quiz-question').textContent = quiz.q;
+  document.getElementById('quiz-feedback').style.display = 'none';
+  document.getElementById('quiz-next').style.display = 'none';
+
+  const optContainer = document.getElementById('quiz-options');
+  optContainer.innerHTML = '';
+  quiz.opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'quiz-option';
+    btn.textContent = opt;
+    btn.onclick = () => answerQuiz(i, quiz.correct, btn);
+    optContainer.appendChild(btn);
+  });
+
+  showScreen('screen-quiz');
+  document.getElementById('screen-game').style.display = 'flex';
+}
+
+function answerQuiz(selected, correct, btn) {
+  const cfg = window.elementSdk ? window.elementSdk.config : defaultConfig;
+  const opts = document.querySelectorAll('.quiz-option');
+  opts.forEach(o => { o.disabled = true; o.style.pointerEvents = 'none'; });
+  opts[correct].classList.add('correct');
+
+  state.quizzesTotal++;
+  const fb = document.getElementById('quiz-feedback');
+  fb.style.display = 'block';
+
+  if (selected === correct) {
+    state.quizzesCorrect++;
+    state.score += 100;
+    fb.textContent = cfg.correct_message || defaultConfig.correct_message;
+    fb.style.color = '#00e676';
+  } else {
+    btn.classList.add('wrong');
+    state.hp = Math.max(0, state.hp - 15);
+    fb.textContent = cfg.wrong_message || defaultConfig.wrong_message;
+    fb.style.color = '#ff3d71';
+  }
+
+  document.getElementById('quiz-next').style.display = 'block';
+  updateHUD();
+
+  if (state.hp <= 0) {
+    setTimeout(() => endGame(), 500);
+  }
+}
+
+function closeQuiz() {
+  document.getElementById('screen-quiz').style.display = 'none';
+  // Check boss mission
+  if (state.quizzesCorrect >= 5 && state.collected.size >= 3 && state.missionsComplete === 0) {
+    triggerBoss();
+  }
+  renderMissions();
+}
+
+function triggerBoss() {
+  state.missionsComplete = 1;
+  // Switch to battle tab
+  document.querySelectorAll('.tab-btn')[2].click();
+  document.getElementById('no-battle').style.display = 'none';
+  const area = document.getElementById('battle-area');
+  area.innerHTML = `
+    <div class="text-center anim-slide-up">
+      <div class="enemy-avatar mx-auto mb-4"><span style="font-size:36px">🦠</span></div>
+      <h3 class="glow-red" style="font-family:'Orbitron',sans-serif;font-size:20px;font-weight:900;color:#ff3d71">VIRUS BOSS!</h3>
+      <p class="opacity-60 text-sm mt-1">Virus sedang menyerang sel! Gunakan pengetahuanmu!</p>
+      <div class="hud-bar mt-4 mx-auto" style="max-width:200px">
+        <div class="hud-fill" id="boss-hp" style="width:100%;background:linear-gradient(90deg,#ff3d71,#ff6090)"></div>
+      </div>
+      <p class="text-xs opacity-40 mt-1">HP Virus: <span id="boss-hp-val">100</span></p>
+      <button class="btn-primary mt-6" onclick="bossQuiz()">⚔️ SERANG DENGAN QUIZ</button>
+    </div>
+  `;
+  showToast('🦠 BOSS VIRUS MUNCUL!', 'error');
+}
+
+let bossHP = 100;
+function bossQuiz() {
+  const quiz = quizBank[Math.floor(Math.random() * quizBank.length)];
+  const org = organelles.find(o => o.id === quiz.zone);
+  document.getElementById('quiz-icon').textContent = '🦠';
+  document.getElementById('quiz-context').textContent = 'BOSS FIGHT!';
+  document.getElementById('quiz-question').textContent = quiz.q;
+  document.getElementById('quiz-feedback').style.display = 'none';
+  document.getElementById('quiz-next').style.display = 'none';
+
+  const optContainer = document.getElementById('quiz-options');
+  optContainer.innerHTML = '';
+  quiz.opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'quiz-option';
+    btn.textContent = opt;
+    btn.onclick = () => {
+      answerQuiz(i, quiz.correct, btn);
+      if (i === quiz.correct) {
+        bossHP = Math.max(0, bossHP - 35);
+        const bossBar = document.getElementById('boss-hp');
+        const bossVal = document.getElementById('boss-hp-val');
+        if (bossBar) bossBar.style.width = bossHP + '%';
+        if (bossVal) bossVal.textContent = bossHP;
+        if (bossHP <= 0) {
+          state.score += 200;
+          showToast('🎉 Virus dikalahkan! +200 skor');
+          setTimeout(() => endGame(), 1000);
+        }
+      }
+    };
+    optContainer.appendChild(btn);
+  });
+
+  showScreen('screen-quiz');
+  document.getElementById('screen-game').style.display = 'flex';
+}
+
+// ===== RENDER LOOT =====
+function renderLoot() {
+  const grid = document.getElementById('loot-grid');
+  grid.innerHTML = '';
+  organelles.forEach(org => {
+    const isCollected = state.collected.has(org.id);
+    const el = document.createElement('div');
+    el.className = `organelle-item card-surface p-4 ${isCollected ? 'collected' : ''}`;
+    el.innerHTML = `
+      <div class="collect-badge">✓</div>
+      <div class="flex items-center gap-2 mb-2">
+        <span style="font-size:24px">${org.emoji}</span>
+        <div>
+          <div class="font-bold text-sm" style="color:${org.color}">${org.name}</div>
+          <div class="text-xs opacity-40">${org.skill}</div>
+        </div>
+      </div>
+      ${isCollected ? `<p class="text-xs opacity-60 mt-1">${org.desc}</p><p class="text-xs mt-1" style="color:${org.color}">Fungsi: ${org.func}</p>` : `<p class="text-xs opacity-30 mt-1">Belum dikumpulkan — jelajahi map!</p>`}
+    `;
+    if (!isCollected) el.onclick = () => { document.querySelectorAll('.tab-btn')[0].click(); };
+    grid.appendChild(el);
+  });
+}
+
+// ===== RENDER MISSIONS =====
+function renderMissions() {
+  const list = document.getElementById('mission-list');
+  list.innerHTML = '';
+  missions.forEach(m => {
+    let progress = 0, current = 0;
+    if (m.type === 'collect') { current = state.collected.size; progress = Math.min(100, (current / m.target) * 100); }
+    else if (m.type === 'quiz') { current = state.quizzesCorrect; progress = Math.min(100, (current / m.target) * 100); }
+    else if (m.type === 'boss') { current = bossHP <= 0 ? 1 : 0; progress = current * 100; }
+    const done = progress >= 100;
+
+    const el = document.createElement('div');
+    el.className = 'card-surface p-4';
+    el.innerHTML = `
+      <div class="flex items-center justify-between mb-2">
+        <span class="font-bold text-sm ${done ? 'line-through opacity-50' : ''}">${m.title}</span>
+        <span class="text-xs px-2 py-1 rounded-full ${done ? 'bg-[rgba(0,230,118,.2)] text-[#00e676]' : 'bg-[rgba(255,171,64,.15)] text-[#ffab40]'}">${done ? '✅ Selesai' : `${current}/${m.target}`}</span>
+      </div>
+      <p class="text-xs opacity-40">${m.desc}</p>
+      <div class="hud-bar mt-2"><div class="hud-fill" style="width:${progress}%;background:${done ? '#00e676' : '#ffab40'}"></div></div>
+    `;
+    list.appendChild(el);
+  });
+}
+
+// ===== END GAME =====
+async function endGame() {
+  document.getElementById('screen-quiz').style.display = 'none';
+  document.getElementById('go-name').textContent = state.playerName;
+  document.getElementById('go-score').textContent = state.score;
+  document.getElementById('go-organelles').textContent = state.collected.size;
+  document.getElementById('go-correct').textContent = state.quizzesCorrect;
+  document.getElementById('go-missions').textContent = getMissionsComplete();
+  showScreen('screen-gameover');
+
+  // Save score
+  const saving = document.getElementById('go-saving');
+  saving.style.display = 'block';
+  saving.textContent = 'Menyimpan skor...';
+  try {
+    if (leaderboardData.length >= 999) {
+      saving.textContent = 'Limit data tercapai!';
+      return;
+    }
+    const result = await window.dataSdk.create({
+      player_name: state.playerName,
+      score: state.score,
+      organelles_collected: state.collected.size,
+      quizzes_correct: state.quizzesCorrect,
+      mode: state.mode,
+      created_at: new Date().toISOString()
+    });
+    saving.textContent = result.isOk ? '✅ Skor tersimpan!' : '❌ Gagal menyimpan skor';
+  } catch (e) {
+    saving.textContent = '❌ Gagal menyimpan';
+  }
+}
+
+// ===== LEADERBOARD =====
+function renderLeaderboard() {
+  const list = document.getElementById('lb-list');
+  const empty = document.getElementById('lb-empty');
+  if (!leaderboardData.length) { list.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+
+  const sorted = [...leaderboardData].sort((a, b) => (b.score || 0) - (a.score || 0));
+  list.innerHTML = '';
+  sorted.slice(0, 20).forEach((entry, i) => {
+    const rankColors = ['#ffd600','#b0bec5','#ff8a65'];
+    const rc = rankColors[i] || 'rgba(255,255,255,.1)';
+    const row = document.createElement('div');
+    row.className = 'lb-row card-surface';
+    row.innerHTML = `
+      <div class="lb-rank" style="background:${i < 3 ? rc : 'rgba(255,255,255,.05)'};color:${i < 3 ? '#0a0e1a' : '#888'}">${i + 1}</div>
+      <div class="flex-1">
+        <div class="font-bold text-sm">${entry.player_name || 'Agen'}</div>
+        <div class="text-xs opacity-40">${entry.mode || 'solo'} · ${entry.organelles_collected || 0} organel · ${entry.quizzes_correct || 0} quiz benar</div>
+      </div>
+      <div class="text-right">
+        <div class="font-bold text-[#00e5ff]" style="font-family:'Orbitron',sans-serif">${entry.score || 0}</div>
+        <div class="text-xs opacity-30">${entry.created_at ? new Date(entry.created_at).toLocaleDateString('id-ID') : ''}</div>
+      </div>
+    `;
+    list.appendChild(row);
+  });
+}
+
+// ===== DATA SDK =====
+const dataHandler = {
+  onDataChanged(data) {
+    leaderboardData = data;
+    if (document.getElementById('screen-leaderboard').style.display !== 'none') renderLeaderboard();
+  }
+};
+
+function applyConfig(cfg) {
+  document.body.style.background = cfg.background_color || defaultConfig.background_color;
+  document.documentElement.style.setProperty('--bg', cfg.background_color || defaultConfig.background_color);
+  document.documentElement.style.setProperty('--surface', cfg.surface_color || defaultConfig.surface_color);
+  document.documentElement.style.setProperty('--text', cfg.text_color || defaultConfig.text_color);
+  document.documentElement.style.setProperty('--primary', cfg.primary_color || defaultConfig.primary_color);
+  document.documentElement.style.setProperty('--secondary', cfg.secondary_color || defaultConfig.secondary_color);
+
+  const font = cfg.font_family || defaultConfig.font_family;
+  const baseSize = cfg.font_size || defaultConfig.font_size;
+  document.body.style.fontFamily = `${font}, Rajdhani, sans-serif`;
+  document.body.style.fontSize = baseSize + 'px';
+  document.body.style.color = cfg.text_color || defaultConfig.text_color;
+
+  const titleEl = document.getElementById('menu-title');
+  if (titleEl) {
+    titleEl.textContent = cfg.game_title || defaultConfig.game_title;
+    titleEl.style.fontFamily = `Orbitron, ${font}, sans-serif`;
+    titleEl.style.fontSize = (baseSize * 2.6) + 'px';
+    titleEl.style.color = cfg.primary_color || defaultConfig.primary_color;
+  }
+  const subEl = document.getElementById('menu-subtitle');
+  if (subEl) {
+    subEl.textContent = cfg.subtitle_text || defaultConfig.subtitle_text;
+    subEl.style.fontSize = (baseSize * 1.1) + 'px';
+  }
+
+  // Update surfaces
+  document.querySelectorAll('.card-surface').forEach(el => {
+    el.style.background = `linear-gradient(135deg,${cfg.surface_color || defaultConfig.surface_color}f2,${cfg.surface_color || defaultConfig.surface_color}cc)`;
+    el.style.borderColor = (cfg.primary_color || defaultConfig.primary_color) + '26';
+  });
+}
+
+// ===== INIT =====
+(async () => {
+  // Set background music
+  const bgm = document.getElementById('bgm');
+  bgm.src = 'https://github.com/tetisukmawati05-cpu/Musikgim/raw/refs/heads/main/The_Membrane_Bloom.mp3';
+
+  // Init Element SDK
+  if (window.elementSdk) {
+    window.elementSdk.init({
+      defaultConfig,
+      onConfigChange: async (cfg) => applyConfig(cfg),
+      mapToCapabilities: (cfg) => ({
+        recolorables: [
+          { get: () => cfg.background_color || defaultConfig.background_color, set: v => { cfg.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+          { get: () => cfg.surface_color || defaultConfig.surface_color, set: v => { cfg.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+          { get: () => cfg.text_color || defaultConfig.text_color, set: v => { cfg.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+          { get: () => cfg.primary_color || defaultConfig.primary_color, set: v => { cfg.primary_color = v; window.elementSdk.setConfig({ primary_color: v }); } },
+          { get: () => cfg.secondary_color || defaultConfig.secondary_color, set: v => { cfg.secondary_color = v; window.elementSdk.setConfig({ secondary_color: v }); } },
+        ],
+        borderables: [],
+        fontEditable: { get: () => cfg.font_family || defaultConfig.font_family, set: v => { cfg.font_family = v; window.elementSdk.setConfig({ font_family: v }); } },
+        fontSizeable: { get: () => cfg.font_size || defaultConfig.font_size, set: v => { cfg.font_size = v; window.elementSdk.setConfig({ font_size: v }); } }
+      }),
+      mapToEditPanelValues: (cfg) => new Map([
+        ['game_title', cfg.game_title || defaultConfig.game_title],
+        ['subtitle_text', cfg.subtitle_text || defaultConfig.subtitle_text],
+        ['correct_message', cfg.correct_message || defaultConfig.correct_message],
+        ['wrong_message', cfg.wrong_message || defaultConfig.wrong_message],
+      ])
+    });
+  }
+
+  // Init Data SDK
+  if (window.dataSdk) {
+    await window.dataSdk.init(dataHandler);
+  }
+
+  applyConfig(defaultConfig);
+  lucide.createIcons();
+})();
+</script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9ee105ab37a8fd7c',t:'MTc3NjQ4NzU0OS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
